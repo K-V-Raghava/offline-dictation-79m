@@ -1,8 +1,8 @@
 # Offline English dictation for Android
 
-We built a voice keyboard for Android. You tap an orange button, speak English, and your words are typed into the app you are using. The phone does all the work itself. The keyboard has no internet permission, so it cannot send your voice anywhere.
+We built a voice keyboard for Android. You tap an orange button, speak English, and your words are typed into the app you are using. Your voice is turned into text on the phone itself, and the keyboard has no internet permission.
 
-It starts with SpeedASR, a small open speech model. We added a second step that checks the text and fixes words that look wrong. These are real examples from our tests:
+It uses SpeedASR, a small open program that turns speech into text. We added a second step that checks the text and fixes words that look wrong. These are real examples from our tests:
 
 | SpeedASR wrote | After our check |
 |---|---|
@@ -10,7 +10,7 @@ It starts with SpeedASR, a small open speech model. We added a second step that 
 | **Loves**, said the young man. | **Gloves**, said the young man. |
 | Let the tiger eat the man, for men are **in** ungrateful race. | Let the tiger eat the man, for men are **an** ungrateful race. |
 
-**Does it help?** Yes, but how much depends on how you speak. When people read aloud, it removed about 1 in 10 mistakes on recordings we had never used before. In casual Indian English conversation, it removed fewer than 1 in 100.
+**Does it help?** Yes, but the gain was very different between our tests. When people read aloud, it removed about 1 in 10 mistakes on recordings we had never used before. In casual Indian English conversation, it removed fewer than 1 in 100.
 
 **There is nothing to download here.** This page is a report on the project. The app and its code use parts made by other people, and we have not yet checked what we are allowed to share.
 
@@ -29,6 +29,7 @@ A few things to know about privacy:
 - **The microphone only starts after a tap.** It also stops when the screen turns off.
 - **Password boxes are blocked.** One exception is a password you have already made visible. Android does not always tell us that it is a password.
 - **The button needs Android's accessibility permission.** It uses that to switch keyboards. It cannot read your screen or see what you type.
+- **With Google's keyboard, wait for the orange button to appear.** It covers Google's own microphone. If you tap that spot too early, you can start Google's voice typing instead.
 
 ## How it works
 
@@ -36,23 +37,23 @@ Take the sentence "Familiarity is a filling capable of degrees." The words "fill
 
 **Step 1: Write a draft.** SpeedASR turns the sound into text. It also remembers other words that it almost chose.
 
-**Step 2: Read the whole sentence.** A small language model called ELECTRA looks at the words before and after each doubtful word. It scores how well each choice fits. We combine that score with how well the word matches the sound.
+**Step 2: Check the words around it.** A small language model called ELECTRA looks at the words before and after a doubtful word. It scores how well each choice fits. We combine that score with how well the word matches the sound. If another choice is clearly better, it replaces the word.
 
-**Step 3: Go back to the sound.** Sometimes the right word was never on the list. So the system picks the words it is least sure about, up to about 20% of them. It searches the sound at those moments again and looks for new choices.
+**Step 3: Go back to the sound.** Sometimes the right word was never on the list. So the system picks the words it is least sure about, up to about 20% of them. It checks those parts of the recording again and looks for words it missed.
 
-**Step 4: Decide.** The new choices get the same kind of check. If one is clearly better, it replaces the word. If not, the draft stays.
+**Step 4: Check the new choices.** They get the same kind of check, but only where step 2 changed nothing. If none is clearly better, the text stays as it is.
 
-Most of the time, nothing changes. In our biggest test, the check left 11,108 of 12,768 recordings exactly as they were.
+Most of the time, nothing changes. In our biggest test, the text stayed the same for 11,108 of the 12,768 recordings.
 
 It can also be wrong. It once changed the correct sentence "Liter, roughly one quart" to "Leader, roughly one quart". For every recording it made worse, it improved about three.
 
 ### Why we kept it small
 
-A model stores what it has learned as numbers, called parameters. More parameters usually mean more memory and more battery use. We set a limit of 100 million for the speech model and the check together. We used 79.1 million.
+A model stores what it has learned as numbers, called parameters. We wanted to keep memory and battery use low, so we set a limit of 100 million for the speech model and the check together. We used 79.1 million.
 
 ## How accurate is it?
 
-We played recordings to the system and compared its text with a correct written copy. A wrong word, a missing word, or an extra word each count as one mistake.
+Every test recording comes with a written version of what was said. We compared our text with it and counted one mistake for each wrong, missing or extra word.
 
 ### The 30-hour test
 
@@ -65,22 +66,22 @@ This test has 12,768 recordings with 291,598 words. About 20 hours are people re
 
 That is 666 fewer mistakes, or about 1 in 20.
 
-We had used these recordings in earlier experiments, so they were not new to us. We needed a second test to know if the improvement was real.
+We had used these recordings in earlier experiments, so they were not new to us. We wanted to know if the check would also help on new recordings.
 
 ### The test on new speech
 
-At the start of the project we put some recordings aside and did not touch them. When everything was finished, we tested on them once.
+We set aside recordings that we never used to train the system or choose its settings. When everything was finished, we tested on them once.
 
-| New recordings | Mistakes without the check | Mistakes with the check | Removed |
+| New recordings | Mistakes without the check | Mistakes with the check | Share removed |
 |---|---:|---:|---:|
 | 20 people reading aloud, 7.6 hours | 1,713 | 1,529 | **10.7%** |
 | 27 people talking in Indian English, 6.1 hours | 16,368 | 16,234 | **0.8%** |
 
-So the check works well on clear speech. In casual conversation it hardly makes a difference. SpeedASR itself struggles there, with about 27 mistakes per 100 words, and our check cannot repair a draft that is that far off.
+So the check helped much more with reading. In the conversations it removed just 134 of 16,368 mistakes. Those speakers came from only two groups, so this says little about how it works for everyone else.
 
 ### What these tests leave out
 
-We ran both tests on a Mac, with the same model files and correction code that the phone uses. They do not include the part of the app that listens for pauses. Cutting speech at pauses costs some accuracy. In a separate test with 297 short conversation recordings, it raised the mistakes from 9.4 to 9.9 per 100 words.
+We ran both tests on a Mac, with the same model files and correction code that the phone uses. They do not include the part of the app that listens for pauses. Cutting speech at pauses costs some accuracy. In a separate test with 297 short conversation recordings, mistakes rose from 9.4 to 9.9 per 100 words when we split them at pauses.
 
 ## How it runs on a phone
 
@@ -88,23 +89,23 @@ We measured this on one fast Android phone with a Snapdragon 8 Elite Gen 5 chip.
 
 | | SpeedASR alone | With our check |
 |---|---:|---:|
-| Time to process one minute of speech | about 1.4 seconds | about 1.9 seconds |
-| Battery used by one hour of dictation (estimate) | about 1.5% | about 2% |
+| Time to process one minute of recorded speech | about 1.4 seconds | about 1.9 seconds |
+| Extra battery use for one hour of dictation (estimate) | about 1.5% | about 2% |
 
-- **Waiting time:** the final text was ready about 1.3 seconds after the speaker stopped. Most of that is the app making sure you are finished.
+- **Waiting time:** the final text was ready about 1.3 seconds after the speaker stopped.
 - **Memory:** the highest we saw was 795 MB.
 - **Storage:** about 362 MB after setup.
-- **Battery:** we worked this out from how hard the processor was busy. Measuring it directly was not precise enough.
+- **Battery:** we estimated this from the time the processor spent on dictation. Measuring it directly was not precise enough.
 
-We also checked whether the phone writes the same text as the Mac. On 26 recordings, the words matched in 24. Two checks did not pass. In one noisy recording the phone wrote "Duntan" where the Mac wrote "Dunton". In another, cutting the speech at pauses changed five words, and our limit was three.
+We also checked whether the phone writes the same text as the Mac. On 26 recordings, the words matched in 24. Two checks did not pass. In one noisy recording the phone wrote "Duntan" where the Mac wrote "Dunton". In a separate check, the phone split the speech at pauses, and one result differed from the Mac's by five words. Our limit was three.
 
-**Why not a bigger model?** We tried Cohere Nano on the same phone. In an early test with 306 recordings it made 158 mistakes, and SpeedASR alone made 212. But for live dictation it needed more than three times the processor time and over twice the power. We wanted something you can use all day, so we stayed with the small model.
+**Why not a bigger model?** We tried Cohere Nano on the same phone. In an early test with 306 recordings it made 158 mistakes, and SpeedASR alone made 212. But for live dictation it needed more than three times the processor time. It added 1.12 watts to the phone's power use, and SpeedASR added 0.43. We wanted to keep that low, so we stayed with the small model.
 
 ## How we built it
 
 ### Where we started
 
-An earlier version of this project removed 709 mistakes in the 30-hour test. But it used about 214 million parameters, more than twice our limit. The best small version we could compare with removed 488.
+An earlier version of this project removed 709 mistakes in the 30-hour test. But it used about 214 million parameters, more than twice our limit. The best earlier version under our limit removed 488.
 
 ### The test that rewarded losing a word
 
@@ -112,58 +113,59 @@ Early on, one new version seemed much better. It removed 556 mistakes. Then a re
 
 Here is how. The correct text says "shoe boxes", and the draft says "shoeboxes". The test sees one wrong word and one missing word, so it counts two mistakes. Now change "shoeboxes" to "boxes". The test only sees that "shoe" is missing, so it counts one. The score got better, and the reader lost a word.
 
-We had also used this scoring to teach the system which changes were good. So it learned to do this. It turned "southeast" into "east" and "marketplace" into "place".
+We had used the same scoring to train the system, so we had taught it to drop parts of words. It turned "southeast" into "east" and "marketplace" into "place".
 
-When we undid those cuts, the 556 dropped to 504. We then fixed the training, added a rule against cutting words apart, and scored everything in two different ways from that point on. The new rule catches most of these cuts, but not all of them.
+When we put the missing parts back, the gain fell from 556 to 504. We changed the training so that dropping "shoe" earns nothing. We added a rule against cutting words apart, which catches most of these cuts but not all. From then on, we scored everything in two different ways.
 
 ### What helped
 
-Choosing better between words that SpeedASR had already suggested removed 543 mistakes. Going back to the sound for new words removed another 134. Together that is 677. The phone version removes 666.
+Two steps brought the gain. Choosing better between words that SpeedASR had already suggested removed 543 mistakes. Going back to the sound for new words removed another 134. Together that is 677.
+
+This was measured with the full-size version. The version we made for the phone is smaller and works through long speech in pieces. In the same test it removed 666.
 
 ### What did not help
 
 | What we tried | What happened |
 |---|---|
 | Training small extra parts inside SpeedASR with up to 45 hours of speech | It removed 26 of 2,559 mistakes. That is too few to know if it was luck |
-| A model that listens to a word and judges if it matches the sound | It chose about as well when we gave it the wrong recording, so it was not really listening |
-| A better version of that model, trained on harder examples | This one did listen. But it got 4,873 of 5,141 choices right, exactly as many as our simpler method |
-| Remembering more possible words in long recordings | About the same result, with more work |
-| Searching the sound again for up to 70% of words | Slightly better, for more than three times the searching |
+| A model that listens to a word and judges if it matches the sound | Giving it the right recording or a wrong one made no clear difference to its choices |
+| A better version of that model, trained on harder examples | This time the wrong recording did make it worse. But with the right one it got 4,873 of 5,141 choices right, exactly as many as our simpler method |
+| Remembering more possible words in long recordings | One way of scoring liked it slightly more, the other slightly less |
+| Searching the sound again for up to 70% of words | Three more mistakes removed on our practice recordings, for more than three times the searching |
 
 ### Making it work while you talk
 
-SpeedASR expects a finished recording. A person dictating is still talking. If we simply cut the sound every 8 seconds, words near the cuts got lost, and mistakes rose from 446 to 656 in one test.
+SpeedASR expects a finished recording. If we simply cut the sound every 8 seconds, words near the cuts got lost, and mistakes rose from 446 to 656 in one test.
 
-Now the system waits for a quiet moment before it cuts. It also hears a little of the sound before and after each piece. With that, and with our check, the phone version made 422 mistakes on the same test. That is as good as our full-size version did when it heard each recording in one go.
+Now the system looks for a quiet moment after 20 seconds of speech, and cuts near 27 seconds if there is none. It also hears a little of the sound before and after each piece. With our check switched on, the phone version made 422 mistakes on the same test. Our full-size version, which heard each recording in one go, also made 422.
 
 ### Moving it to the phone
 
-We rewrote the research code in C++, a language that runs fast on phones. Then we ran both versions with the same settings on 1,627 recordings and 44 long ones. The text was the same every time.
+We rewrote the research code in C++ so it could run inside an Android app. Then we gave both programs the same settings and ran them on 1,627 recordings and 44 long ones. They produced the same text every time.
 
 For the keyboard itself we compared 11 Android apps and chose Marmalade STT, which is open source. We built our models into it, removed its internet permission, and added the orange button.
 
 ### What the reviews found
 
-Before we installed the new version, it went through two reviews. They found real problems, and we fixed the ones that mattered in daily use. For example:
+Before we installed the new version, it went through two reviews. They found real problems. For example:
 
-- The keyboard could stop after 28 seconds while you were still talking. Now it keeps going until you finish.
+- The keyboard could stop after 28 seconds while you were still talking. Now it treats that point as a break between two pieces and keeps recording.
 - On a web page, text could end up in the wrong box. Now the app holds the text and shows an Insert button when it is not sure.
 - After you tapped Cancel, the microphone could stay on for a moment. Now it stops first.
 - One of our own phone tests would have passed even if the check did nothing. We made it stricter.
 
 ### The button that disappeared
 
-The keyboard worked, and later the orange button was gone. Our app had not crashed. The phone had closed it when it was swiped away from the list of recent apps, and a setting called Autostart was off, so it never came back.
+The keyboard worked, and later the orange button was gone. Our app had not crashed. The phone had closed it when it was swiped away from the list of recent apps. A setting called Autostart was off, so the phone did not start it again.
 
-We turned Autostart on. We also moved the button into its own small part of the app, so a problem in the speech part cannot take it down. When the app is swiped away now, the phone still closes the button, but it returns after about a second.
+We turned Autostart on. We also made the button run separately from the speech part, so it can keep going if the speech part stops. Then we swiped the app away again. The phone closed the button, and it came back about a second later.
 
 ## Where it still struggles
 
-- **Most mistakes are still there.** The check removes some of them, not all.
-- **Casual conversation** barely improves.
+- **Most mistakes are still there.**
 - **It only understands English.**
-- **Very short words can be missed.** A quick "no" may not count as speech. When we made the app more sensitive, it started typing breaths as "Yeah".
-- **A pause of about two seconds can end a dictation.** You can change this in the settings.
+- **Very short words can be missed.** A quick "no" may not count as speech. When we made the app more sensitive, it mistook twice as many breaths for words like "yeah".
+- **A pause of about two seconds can end a dictation.** If you like to pause and think, choose "Tap to stop" in the settings.
 - **We tested on one phone.**
 
 ## Technical details
@@ -173,7 +175,7 @@ We turned Autostart on. We also moved the button into its own small part of the 
 
 | Part | Parameters |
 |---|---:|
-| SpeedASR v1, unchanged | 65,551,059 |
+| SpeedASR v1, not retrained | 65,551,059 |
 | ELECTRA small | 13,549,057 |
 | First decision step | 11,339 |
 | Second decision step | 5,179 |
@@ -196,7 +198,7 @@ The largest part of SpeedASR is stored with 8-bit numbers on the phone. That shr
 | Full size with the check, whole recordings | 12,959 | 4.4441% |
 
 - **By type of speech, phone version:** reading went from 6,631 to 6,136 mistakes. Indian English went from 7,050 to 6,879.
-- **By recording:** the count went down in 890 recordings by 977 in total, and up in 296 recordings by 311 in total.
+- **By recording:** the 890 recordings that improved had 977 fewer mistakes in all. The 296 that got worse had 311 more.
 - **Uncertainty:** we resampled the speakers and conversations 5,000 times. In 95% of the draws, the check removed between 538 and 807 mistakes. Some groups have very few speakers, so this range says little about other people.
 - **Second way of scoring:** the rules of a public speech leaderboard treat "shoeboxes" and "shoe boxes" as equal and ignore sounds like "um". By those rules, mistakes fell from 11,879 to 11,220.
 - **Timing:** we removed the time limit for this test. The slowest correction took 0.51 seconds on the Mac. The app allows 1.5 seconds and types the draft if a correction takes longer.
@@ -228,7 +230,7 @@ The largest part of SpeedASR is stored with 8-bit numbers on the phone. That shr
 | Processor time per second of live dictation | 0.12 s | 0.16 s |
 | Pieces processed without a failure or timeout | 525 of 525 | 434 of 434 |
 
-- The speech part runs on one processor core.
+- We set the speech part to use one processor thread.
 - First live words were ready after 0.86 to 0.87 seconds, final text 1.29 to 1.36 seconds after the end of speech. This comes from five runs with three recordings.
 - Cohere Nano used 0.54 seconds of processor time per second of live dictation, and SpeedASR alone used 0.16 in that older test. The phone's power use rose by 1.12 watts with Cohere and 0.43 watts with SpeedASR.
 
